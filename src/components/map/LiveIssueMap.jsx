@@ -1,12 +1,21 @@
 import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import {
+  Circle,
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
 import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_ZOOM,
   ISSUE_CATEGORIES,
 } from '../../lib/constants';
 import IssueMarkerPopup from './IssueMarkerPopup';
+import RouteLayer from './RouteLayer';
 
 const CATEGORY_GLYPHS = {
   pothole: 'P',
@@ -55,11 +64,28 @@ function MapFlyTo({ center }) {
   return null;
 }
 
+function MapPickListener({ pickingMode, onMapPick }) {
+  useMapEvents({
+    click(e) {
+      if (pickingMode && onMapPick) {
+        onMapPick({ latitude: e.latlng.lat, longitude: e.latlng.lng });
+      }
+    },
+  });
+  return null;
+}
+
 export default function LiveIssueMap({
   issues = [],
   flyToCenter = null,
   onSelectIssue,
-  heightClass = 'h-[540px]',
+  heightClass = 'h-[560px]',
+  showHazardZones = false,
+  pickingMode = null,
+  onMapPick,
+  routeOrigin = null,
+  routeDestination = null,
+  routePlan = null,
 }) {
   const iconsByKey = useMemo(() => {
     const cache = {};
@@ -71,7 +97,17 @@ export default function LiveIssueMap({
   }, []);
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm ${heightClass}`}>
+    <div
+      className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm ${heightClass} ${
+        pickingMode ? 'cursor-crosshair' : ''
+      }`}
+    >
+      {pickingMode && (
+        <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 shadow-md">
+          Click anywhere on the map to set {pickingMode === 'origin' ? 'Origin (A)' : 'Destination (B)'}
+        </div>
+      )}
+
       <MapContainer
         center={DEFAULT_MAP_CENTER}
         zoom={DEFAULT_MAP_ZOOM}
@@ -84,7 +120,31 @@ export default function LiveIssueMap({
         />
 
         {flyToCenter && <MapFlyTo center={flyToCenter} />}
+        <MapPickListener pickingMode={pickingMode} onMapPick={onMapPick} />
 
+        {/* Optional hazard impact buffer circles */}
+        {showHazardZones &&
+          issues
+            .filter((issue) => issue.status !== 'resolved' && issue.status !== 'rejected')
+            .map((issue) => {
+              const color = ISSUE_CATEGORIES[issue.category]?.color || '#f59e0b';
+              return (
+                <Circle
+                  key={`zone-${issue.id}`}
+                  center={[issue.latitude, issue.longitude]}
+                  radius={issue.impact_radius_m || 50}
+                  pathOptions={{
+                    color,
+                    fillColor: color,
+                    fillOpacity: 0.16,
+                    weight: 1.5,
+                    dashArray: '4 4',
+                  }}
+                />
+              );
+            })}
+
+        {/* Active / filtered issue markers */}
         {issues.map((issue) => {
           const iconKey = `${issue.category}-${issue.status === 'resolved' ? 'resolved' : 'active'}`;
           const icon = iconsByKey[iconKey] || iconsByKey['pothole-active'];
@@ -100,6 +160,13 @@ export default function LiveIssueMap({
             </Marker>
           );
         })}
+
+        {/* ITS Route Polylines & Endpoints */}
+        <RouteLayer
+          origin={routeOrigin}
+          destination={routeDestination}
+          routePlan={routePlan}
+        />
       </MapContainer>
 
       {/* Legend */}
@@ -121,4 +188,3 @@ export default function LiveIssueMap({
     </div>
   );
 }
-
