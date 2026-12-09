@@ -85,13 +85,21 @@ export function AuthProvider({ children }) {
     return { session: data.session, user: data.user, profile: loadedProfile };
   };
 
-  const signUp = async ({ email, password, fullName }) => {
+  const signUp = async ({
+    email,
+    password,
+    fullName,
+    requestedRole = 'citizen',
+    accessCode = '',
+  }) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
           full_name: fullName,
+          requested_role: requestedRole,
+          access_code: accessCode,
         },
       },
     });

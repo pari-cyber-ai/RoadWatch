@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, KeyRound, Mail, User } from 'lucide-react';
+import { AlertTriangle, KeyRound, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_HOME_ROUTES } from '../lib/constants';
 
@@ -17,6 +17,8 @@ export default function LoginPage() {
 
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
   const [fullName, setFullName] = useState('');
+  const [requestedRole, setRequestedRole] = useState('citizen');
+  const [accessCode, setAccessCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -51,10 +53,17 @@ export default function LoginPage() {
           setSubmitting(false);
           return;
         }
+        if (requestedRole !== 'citizen' && !accessCode.trim()) {
+          setError(`An access code is required to register as ${requestedRole}.`);
+          setSubmitting(false);
+          return;
+        }
         const data = await signUp({
           email: email.trim(),
           password,
           fullName: fullName.trim(),
+          requestedRole,
+          accessCode: accessCode.trim(),
         });
         if (data?.session) {
           navigate('/', { replace: true });
@@ -87,7 +96,7 @@ export default function LoginPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">
-              {mode === 'signin' ? 'Sign in to RoadWatch' : 'Create Citizen Account'}
+              {mode === 'signin' ? 'Sign in to RoadWatch' : 'Create RoadWatch Account'}
             </h1>
             <p className="text-xs text-slate-500">
               Smart Road Issue Reporting &amp; ITS Dispatch
@@ -139,23 +148,80 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="fullName">
-                Full Name
-              </label>
-              <div className="relative">
-                <User className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-                <input
-                  id="fullName"
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Aarav Sharma"
-                  className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-slate-900 focus:outline-none"
-                />
+            <>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="fullName">
+                  Full Name
+                </label>
+                <div className="relative">
+                  <User className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+                  <input
+                    id="fullName"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Aarav Sharma"
+                    className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-slate-900 focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                  Account Role
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { key: 'citizen', label: 'Citizen' },
+                    { key: 'worker', label: 'Worker' },
+                    { key: 'authority', label: 'Authority' },
+                  ].map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => {
+                        setRequestedRole(item.key);
+                        if (item.key === 'citizen') setAccessCode('');
+                      }}
+                      className={`rounded-lg border py-2 text-xs font-semibold transition ${
+                        requestedRole === item.key
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {requestedRole !== 'citizen' && (
+                <div>
+                  <label
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                    htmlFor="accessCode"
+                  >
+                    {requestedRole === 'authority' ? 'Authority' : 'Worker'} Access Code
+                  </label>
+                  <div className="relative">
+                    <ShieldCheck className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+                    <input
+                      id="accessCode"
+                      type="password"
+                      required
+                      value={accessCode}
+                      onChange={(e) => setAccessCode(e.target.value)}
+                      placeholder="Enter issued access code"
+                      className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-slate-900 focus:outline-none"
+                    />
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Validated on the server. Invalid codes fall back to Citizen.
+                  </p>
+                </div>
+              )}
+            </>
           )}
 
           <div>
