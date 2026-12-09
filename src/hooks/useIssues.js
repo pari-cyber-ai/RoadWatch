@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
-export function useIssues({ reporterId = null, excludeRejected = true } = {}) {
+export function useIssues({
+  reporterId = null,
+  assignedWorkerId = null,
+  excludeRejected = true,
+} = {}) {
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -21,6 +25,8 @@ export function useIssues({ reporterId = null, excludeRejected = true } = {}) {
 
       if (reporterId) {
         query = query.eq('reporter_id', reporterId);
+      } else if (assignedWorkerId) {
+        query = query.eq('assigned_worker_id', assignedWorkerId);
       } else if (excludeRejected) {
         query = query.neq('status', 'rejected');
       }
@@ -36,14 +42,18 @@ export function useIssues({ reporterId = null, excludeRejected = true } = {}) {
     } finally {
       setLoading(false);
     }
-  }, [reporterId, excludeRejected]);
+  }, [reporterId, assignedWorkerId, excludeRejected]);
 
   useEffect(() => {
     fetchIssues();
 
     if (!isSupabaseConfigured) return undefined;
 
-    const channelName = reporterId ? `issues-reporter-${reporterId}` : 'issues-live-map';
+    const channelName = reporterId
+      ? `issues-reporter-${reporterId}`
+      : assignedWorkerId
+        ? `issues-worker-${assignedWorkerId}`
+        : 'issues-live-map';
     const channel = supabase
       .channel(channelName)
       .on(
@@ -58,7 +68,7 @@ export function useIssues({ reporterId = null, excludeRejected = true } = {}) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchIssues, reporterId]);
+  }, [fetchIssues, reporterId, assignedWorkerId]);
 
   return { issues, loading, error, refetch: fetchIssues };
 }
