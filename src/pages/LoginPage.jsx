@@ -4,12 +4,6 @@ import { AlertTriangle, KeyRound, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_HOME_ROUTES } from '../lib/constants';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Citizen', email: 'citizen@roadwatch.demo', password: 'Password123!' },
-  { label: 'Authority', email: 'authority@roadwatch.demo', password: 'Password123!' },
-  { label: 'Worker 1', email: 'worker1@roadwatch.demo', password: 'Password123!' },
-];
-
 export default function LoginPage() {
   const { isAuthenticated, role, signIn, signUp, isSupabaseConfigured } = useAuth();
   const navigate = useNavigate();
@@ -77,14 +71,6 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const fillDemo = (account) => {
-    setMode('signin');
-    setEmail(account.email);
-    setPassword(account.password);
-    setError('');
-    setMessage('');
   };
 
   return (
@@ -273,25 +259,6 @@ export default function LoginPage() {
                 : 'Create Citizen Account'}
           </button>
         </form>
-
-        {/* Demo quick-fill helper for seeded accounts */}
-        <div className="mt-6 border-t border-slate-200 pt-4">
-          <p className="mb-2 text-xs font-medium text-slate-500">
-            Quick-fill seeded demo accounts (from <code>setup_all.sql</code>):
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => fillDemo(acc)}
-                className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );
